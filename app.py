@@ -2,28 +2,28 @@
 HRRP Hospital Readmission & Penalty Dashboard
 Research question: Do hospitals facing greater financial penalties under HRRP
 show better readmission performance in subsequent years?
- 
+
 Run:  streamlit run app.py
 Data: "Hospital Data.xlsx" in the same folder (or upload it from the sidebar).
 Theme: dark theme is set in .streamlit/config.toml
 """
 from pathlib import Path
- 
+
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
- 
+
 import hrrp_data as H
- 
+
 # --------------------------------------------------------------------------
 # Page setup, dark colour palette
 # --------------------------------------------------------------------------
 st.set_page_config(page_title="HRRP Penalty & Readmission Dashboard",
                    page_icon="🏥", layout="wide")
- 
+
 BG, CARD, BORDER, TEXT, MUTED = "#0B1220", "#16233B", "#2A3A5C", "#FFFFFF", "#CBD5E1"
 BLUE, AMBER, GREEN, RED, SLATE = "#4FA3FF", "#F5B041", "#34D399", "#F87171", "#94A3B8"
 GROUP_COLORS = {"None": "#94A3B8", "Low (0-0.5%)": "#4FA3FF",
@@ -31,7 +31,7 @@ GROUP_COLORS = {"None": "#94A3B8", "Low (0-0.5%)": "#4FA3FF",
 PERIOD_COLORS = {"Period 1": "#94A3B8", "Period 2": BLUE}
 TWO_COLORS = [BLUE, AMBER]
 STATUS_COLORS = {"Penalized in Period 1": BLUE, "Not penalized in Period 1": SLATE}
- 
+
 # Plotly dark template that matches the app
 pio.templates["hrrp_dark"] = go.layout.Template(pio.templates["plotly_dark"])
 pio.templates["hrrp_dark"].layout.update(
@@ -44,14 +44,25 @@ pio.templates["hrrp_dark"].layout.update(
                title=dict(font=dict(color=TEXT))),
     colorway=[BLUE, AMBER, "#A78BFA", GREEN, RED, "#22D3EE"])
 pio.templates.default = "hrrp_dark"
- 
+
 st.markdown(f"""
 <style>
 div[data-testid="stMetric"] {{background:{CARD};border:1px solid {BORDER};
     border-radius:12px;padding:12px 16px;}}
 div[data-testid="stMetricLabel"] p {{font-size:0.95rem;font-weight:600;color:{MUTED} !important;}}
 div[data-testid="stMetricValue"] {{color:#FFFFFF !important;font-weight:700;}}
-.stApp, .stApp p, .stApp li, .stApp label {{color:{TEXT};}}
+/* Force dark background everywhere, even if the light theme is selected */
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{background-color:{BG} !important;}}
+[data-testid="stHeader"] {{background-color:{BG} !important;}}
+section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {{background-color:#0F1A2E !important;}}
+.stApp, .stApp p, .stApp li, .stApp label, .stApp span {{color:{TEXT};}}
+div[data-baseweb="select"] > div {{background-color:{CARD} !important;border-color:{BORDER} !important;}}
+div[data-baseweb="select"] * {{color:{TEXT} !important;}}
+div[data-baseweb="popover"] ul, div[data-baseweb="popover"] li {{background-color:{CARD} !important;color:{TEXT} !important;}}
+span[data-baseweb="tag"] {{background-color:{BLUE} !important;}}
+div[data-testid="stExpander"] details {{background-color:{CARD} !important;border-color:{BORDER} !important;}}
+div[role="radiogroup"] label p {{color:{TEXT} !important;}}
+hr {{border-color:{BORDER} !important;}}
 h1, h2, h3, h4, h5 {{color:#FFFFFF !important;}}
 button[data-baseweb="tab"] p {{color:{TEXT} !important;font-size:1rem;font-weight:600;}}
 button[data-baseweb="tab"][aria-selected="true"] p {{color:{AMBER} !important;}}
@@ -66,35 +77,35 @@ div[data-testid="stExpander"] summary p {{color:#FFFFFF !important;font-weight:6
     border-radius:8px;margin:6px 0 16px 0;color:{TEXT};}}
 .note {{color:{MUTED};font-size:0.85rem;margin-top:-6px;}}
 </style>""", unsafe_allow_html=True)
- 
- 
+
+
 def insight(text):
     st.markdown(f'<div class="insight">💡 {text}</div>', unsafe_allow_html=True)
- 
- 
+
+
 def caution(text):
     st.markdown(f'<div class="caution">⚠️ {text}</div>', unsafe_allow_html=True)
- 
- 
+
+
 def note(text):
     st.markdown(f'<div class="note">{text}</div>', unsafe_allow_html=True)
- 
- 
+
+
 def show(fig, height=380):
     fig.update_layout(height=height, margin=dict(l=10, r=10, t=60, b=10),
                       legend_title_text="", title_font=dict(color=TEXT, size=16),
                       font=dict(color=TEXT))
     st.plotly_chart(fig, use_container_width=True, theme=None)
- 
- 
+
+
 def pct(x, d=1):
     return "–" if pd.isna(x) else f"{x:.{d}f}%"
- 
- 
+
+
 def num(x, d=3):
     return "–" if pd.isna(x) else f"{x:.{d}f}"
- 
- 
+
+
 # Friendly axis labels (Period 1 / Period 2 instead of P1 / P2)
 LABELS = {"Penalty P1 (%)": "Penalty, Period 1 (%)",
           "Penalty P2 (%)": "Penalty, Period 2 (%)",
@@ -106,25 +117,25 @@ LABELS = {"Penalty P1 (%)": "Penalty, Period 1 (%)",
           "Rating Label": "Star rating",
           "Pct_Improved": "% of hospitals improved",
           "Improvement": "Avg ERR improvement"}
- 
+
 COND_LABELS = {0: "None", 1: "1 condition", 2: "2 conditions", 3: "3 conditions",
                4: "4 conditions", 5: "5 conditions", 6: "All 6"}
- 
+
 # --------------------------------------------------------------------------
 # Load data
 # --------------------------------------------------------------------------
 @st.cache_data(show_spinner="Loading hospital data…")
 def load(source):
     return H.prepare(H.load_raw(source))
- 
- 
+
+
 default_file = Path(__file__).parent / "Hospital Data.xlsx"
 st.sidebar.title("🏥 HRRP Dashboard")
 if not default_file.exists():
     st.error("Data file 'Hospital Data.xlsx' was not found next to app.py.")
     st.stop()
 data = load(str(default_file))
- 
+
 # --------------------------------------------------------------------------
 # Sidebar filters
 # --------------------------------------------------------------------------
@@ -136,7 +147,7 @@ f_own = st.sidebar.multiselect("Ownership", ["Non-Government", "Government"],
 f_er = st.sidebar.multiselect("Emergency services", ["Has ER", "No ER"], placeholder="All")
 f_rating = st.sidebar.multiselect("Star rating", H.RATING_ORDER, placeholder="All")
 f_group = st.sidebar.multiselect("Period 1 penalty group", H.GROUP_ORDER, placeholder="All")
- 
+
 d = data.copy()
 if f_state:
     d = d[d["State"].isin(f_state)]
@@ -149,17 +160,17 @@ if f_rating:
 if f_group:
     d = d[d["Penalty Group"].isin(f_group)]
 a = H.analysis_sample(d)
- 
+
 st.sidebar.markdown("---")
 st.sidebar.markdown(
     "**Period 1:** Jul 2016 – Jun 2019 (FY 2021 penalties)\n\n"
     "**Period 2:** Jul 2019 – Jun 2022 (FY 2024 penalties)\n\n"
     "**ERR improvement:** ERR Period 1 − ERR Period 2 (positive = better)")
- 
+
 if len(a) < 10:
     st.warning("Too few hospitals match these filters. Please widen your selection.")
     st.stop()
- 
+
 # --------------------------------------------------------------------------
 # Header
 # --------------------------------------------------------------------------
@@ -176,11 +187,11 @@ with st.expander("📘 Key terms used in this dashboard"):
 - **Penalty groups:** None (0%), Low (0–0.5%), Medium (0.5–1%), High (above 1%).
 - **Analysis sample** = hospitals with a Period 1 penalty value and ERR in both periods.
 """)
- 
+
 tabs = st.tabs(["🏥 Overview", "🎯 Main Question", "⭐ Rating & Spending",
                 "📋 Conditions Penalized & Ownership", "🩺 By Condition",
                 "📝 Key Findings"])
- 
+
 # ==========================================================================
 # TAB 1: OVERVIEW
 # ==========================================================================
@@ -193,7 +204,7 @@ with tabs[0]:
     c[2].metric("Government-owned", pct((d["Ownership"] == "Government").mean() * 100))
     c[3].metric("Non-government owned", pct((d["Ownership"] == "Non-Government").mean() * 100))
     c[4].metric("Have emergency services", pct((d["Emergency"] == "Has ER").mean() * 100))
- 
+
     st.subheader("Penalties & performance")
     p1, p2 = a["Penalty P1 (%)"].mean(), a["Penalty P2 (%)"].mean()
     e1, e2 = a["ERR P1 Avg"].mean(), a["ERR P2 Avg"].mean()
@@ -234,7 +245,7 @@ with tabs[0]:
         show(fig, 380)
         insight("Penalties shifted toward zero in Period 2. Most hospitals faced small "
                 "penalties, and only a few hit the 3% maximum.")
- 
+
     fig = px.histogram(a, x="ERR Improvement", nbins=60, color_discrete_sequence=[BLUE],
                        labels=LABELS, title="Distribution of ERR improvement (Period 1 − Period 2)")
     fig.update_traces(marker_line_width=0.5, marker_line_color=BG)
@@ -244,7 +255,7 @@ with tabs[0]:
     show(fig, 360)
     insight("Average ERR barely changed overall, but individual hospitals moved in both "
             "directions.")
- 
+
     col1, col2 = st.columns([3, 2])
     with col1:
         sm = a.groupby("State").agg(Penalty=("Penalty P1 (%)", "mean"),
@@ -270,14 +281,14 @@ with tabs[0]:
         fig.update_layout(coloraxis_showscale=False)
         show(fig, 470)
         note("States with at least 5 hospitals.")
- 
+
 # ==========================================================================
 # TAB 2: MAIN QUESTION
 # ==========================================================================
 with tabs[1]:
     st.subheader("Do bigger penalties lead to better readmission performance?")
     gs = H.group_summary(a, "Penalty Group")
- 
+
     c = st.columns(4)
     for i, g in enumerate(H.GROUP_ORDER):
         row = gs[gs["Penalty Group"] == g]
@@ -286,7 +297,7 @@ with tabs[1]:
         r = row.iloc[0]
         c[i].metric(f"{g}: % improved", pct(r["Pct_Improved"]),
                     f"Avg improvement {r['Improvement']:+.3f}")
- 
+
     col1, col2 = st.columns(2)
     with col1:
         gs["Direction"] = np.where(gs["Improvement"] > 0, "Improved", "Got worse")
@@ -308,7 +319,7 @@ with tabs[1]:
         fig.update_yaxes(range=[0, 100])
         fig.update_layout(showlegend=False)
         show(fig, 430)
- 
+
     sc = a[["Penalty P1 (%)", "ERR Improvement", "Penalty Group", "Hospital Name"]].dropna(
         subset=["Penalty P1 (%)", "ERR Improvement"])
     fig = px.scatter(sc, x="Penalty P1 (%)", y="ERR Improvement", color="Penalty Group",
@@ -332,7 +343,7 @@ with tabs[1]:
     show(fig, 480)
     insight("The trend line slopes upward: hospitals with bigger Period 1 penalties tended "
             "to improve more by Period 2.")
- 
+
 # ==========================================================================
 # TAB 3: RATING & SPENDING (Q1, Q2, Q3)
 # ==========================================================================
@@ -361,7 +372,7 @@ with tabs[2]:
         fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
         fig.update_yaxes(range=[0, 100])
         show(fig)
- 
+
     st.markdown("---")
     st.subheader("Q2. Do hospitals with higher Medicare spending per patient "
                  "(MSPB score) have worse or better ERR?")
@@ -392,7 +403,7 @@ with tabs[2]:
         fig.update_yaxes(range=[0.94, 1.06])
         show(fig)
     insight("Higher spenders have slightly worse ERR. Spending has almost no link to improvement.")
- 
+
     st.markdown("---")
     st.subheader("Q3. Did the penalty work differently for high- vs low-spending hospitals?")
     sg = H.group_summary(sa.dropna(subset=["Spending Group"]), ["Penalty Group", "Spending Group"])
@@ -417,7 +428,7 @@ with tabs[2]:
     insight("The penalty worked the same way for high- and low-spending hospitals: in both "
             "groups, the bigger the penalty, the more hospitals improved. A statistical test "
             f"found no meaningful difference between the two groups (p = {H.fmt_p(p_int)}).")
- 
+
 # ==========================================================================
 # TAB 4: CONDITIONS PENALIZED & OWNERSHIP (Q4, Q5)
 # ==========================================================================
@@ -466,7 +477,7 @@ with tabs[3]:
             "above average often move back toward average on their own over time (this is "
             "called <b>regression to the mean</b>), so part of this improvement may have "
             "happened naturally, not only because of the penalty.")
- 
+
     st.markdown("---")
     st.subheader("Q5. Did government hospitals respond differently?")
     oa = a.dropna(subset=["Ownership"])
@@ -503,7 +514,7 @@ with tabs[3]:
     insight("Government and non-government hospitals followed the same pattern: the bigger "
             "the penalty, the more they improved. A statistical test found no meaningful "
             f"difference between them (p = {H.fmt_p(p_own)}).")
- 
+
 # ==========================================================================
 # TAB 5: BY CONDITION (Q6)
 # ==========================================================================
@@ -524,7 +535,7 @@ with tabs[4]:
     fig.update_yaxes(range=[0, 70], title="% of hospitals penalized")
     fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
     show(fig, 400)
- 
+
     ce = H.condition_effects(a)
     col1, col2 = st.columns([3, 2])
     with col1:
@@ -553,7 +564,7 @@ with tabs[4]:
         insight("Penalties were linked to improvement for <b>heart failure</b> and "
                 "<b>pneumonia</b>. Heart attack was close. COPD and the two surgical "
                 "conditions showed no clear effect.")
- 
+
     st.markdown("#### Look closer at one condition")
     pick = st.selectbox("Condition", list(H.CONDITIONS.values()), index=3)
     code = [k for k, v in H.CONDITIONS.items() if v == pick][0]
@@ -583,7 +594,7 @@ with tabs[4]:
         fig.update_yaxes(title="Number of hospitals")
         fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
         show(fig, 380)
- 
+
 # ==========================================================================
 # TAB 6: KEY FINDINGS
 # ==========================================================================
@@ -597,38 +608,38 @@ emergency services, the penalty effect shrank by about two-thirds but was still 
 (B = 0.013, p < .0001). This means that among hospitals that started at the same level, each 1-point higher
 penalty was linked to a little more improvement. Part of the raw pattern is regression to the mean, so this
 shows a relationship, not proof that penalties caused the improvement.
- 
+
 #### ⭐ Q1. Do higher-rated hospitals have lower ERR?
 **Yes.** ERR falls steadily from 1-star hospitals (1.037) to 5-star hospitals (0.976), so better-rated
 hospitals have fewer readmissions than expected. However, star rating is not linked to how much hospitals
 improved between the two periods.
- 
+
 #### 💲 Q2. Do hospitals with higher Medicare spending per patient (MSPB) have worse ERR?
 **Yes, slightly.** Hospitals that spend more per Medicare patient tend to have slightly higher ERR
 (r = 0.20). An r of 0.20 is a weak positive link: as spending goes up, ERR tends to go up a little,
 but spending explains only a small part of the differences between hospitals. Spending has almost no
 link to how much hospitals improved.
- 
+
 #### 💲 Q3. Did the penalty work differently for high- and low-spending hospitals?
 **No.** High- and low-spending hospitals followed the same pattern: in both groups, only about 17% of
 hospitals with no penalty improved, compared to about 80% with a high penalty. The statistical test gave
 p = .929. A p-value this far above the usual .05 cutoff means there is no evidence that spending changed
 how hospitals responded to penalties.
- 
+
 #### 📋 Q4. Were hospitals penalized on more conditions more likely to improve?
 **Yes.** Only 16% of hospitals penalized on no conditions improved, compared to 61% of those penalized on
 three conditions and 91% of those penalized on all six. Hospitals penalized on more conditions faced more
 pressure across more areas of care, which may have pushed them to make broader changes. However, these
 hospitals also started with the highest ERR, so some of their improvement may be natural movement back
 toward the average.
- 
+
 #### 🏛️ Q5. Did government hospitals respond differently?
 **No.** Government and non-government hospitals improved at similar rates at every penalty level. For
 example, in the high-penalty group, 81% of non-government and 79% of government hospitals improved. The
 statistical test gave p = .984, which is far above the .05 cutoff, so there is no evidence that ownership
 changed the effect of penalties. This suggests the penalty pressure works the same way regardless of who
 owns the hospital.
- 
+
 #### 🩺 Q6. Did a condition-specific penalty lead to improvement on that condition?
 **Partly.** Hospitals penalized on heart failure or pneumonia improved significantly more on those
 conditions (p < .001). Heart attack was close but not quite significant (p = .065). There was no clear
@@ -654,4 +665,3 @@ effect for COPD, CABG surgery, or hip/knee replacement. Possible reasons:
   link between rating and ERR is expected.
 - **Only two time periods:** comparing two periods shows change, but not whether improvements last over time.
 """)
- 
