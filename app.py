@@ -76,7 +76,37 @@ div[data-testid="stExpander"] summary p {{color:#FFFFFF !important;font-weight:6
 .caution {{background:#2B2614;border-left:5px solid {AMBER};padding:10px 14px;
     border-radius:8px;margin:6px 0 16px 0;color:{TEXT};}}
 .note {{color:{MUTED};font-size:0.85rem;margin-top:-6px;}}
+.kpi-section {{color:{AMBER};font-size:0.8rem;font-weight:700;letter-spacing:0.08em;
+    text-transform:uppercase;margin:18px 0 8px 2px;}}
+.kpi-grid {{display:grid;gap:14px;margin-bottom:6px;}}
+.kpi-card {{background:{CARD};border:1px solid {BORDER};border-top:3px solid {BLUE};
+    border-radius:10px;padding:14px 16px;min-height:118px;box-shadow:0 2px 8px rgba(0,0,0,0.35);
+    display:flex;flex-direction:column;justify-content:space-between;}}
+.kpi-label {{color:{MUTED};font-size:0.88rem;font-weight:600;line-height:1.25;}}
+.kpi-value {{color:#FFFFFF;font-size:1.9rem;font-weight:700;line-height:1.2;margin-top:6px;}}
+.kpi-sub {{display:inline-block;align-self:flex-start;margin-top:8px;padding:2px 10px;
+    border:1px solid;border-radius:999px;background:rgba(0,0,0,0.25);
+    font-size:0.82rem;font-weight:600;}}
 </style>""", unsafe_allow_html=True)
+
+
+def kpi_row(cards):
+    """cards: list of dicts with icon, label, value, and optional sub + tone (good/bad/neutral)."""
+    tone_col = {"good": GREEN, "bad": RED, "neutral": MUTED}
+    html = f'<div class="kpi-grid" style="grid-template-columns:repeat({len(cards)},1fr);">'
+    for c in cards:
+        sub = ""
+        if c.get("sub"):
+            col = tone_col.get(c.get("tone", "neutral"), MUTED)
+            sub = (f'<div class="kpi-sub" style="color:{col};border-color:{col}55;">'
+                   f'{c["sub"]}</div>')
+        html += (f'<div class="kpi-card"><div class="kpi-label">{c.get("icon", "")} '
+                 f'{c["label"]}</div><div class="kpi-value">{c["value"]}</div>{sub}</div>')
+    st.markdown(html + "</div>", unsafe_allow_html=True)
+
+
+def section(title):
+    st.markdown(f'<div class="kpi-section">{title}</div>', unsafe_allow_html=True)
 
 
 def insight(text):
@@ -196,31 +226,49 @@ tabs = st.tabs(["🏥 Overview", "🎯 Main Question", "⭐ Rating & Spending",
 # TAB 1: OVERVIEW
 # ==========================================================================
 with tabs[0]:
-    st.subheader("Hospital overview")
-    c = st.columns(5)
-    c[0].metric("Hospitals", f"{len(d):,}", help="Hospitals in both CMS periods")
-    c[1].metric("Analysis sample", f"{len(a):,}",
-                help="Hospitals with a Period 1 penalty and ERR in both periods")
-    c[2].metric("Government-owned", pct((d["Ownership"] == "Government").mean() * 100))
-    c[3].metric("Non-government owned", pct((d["Ownership"] == "Non-Government").mean() * 100))
-    c[4].metric("Have emergency services", pct((d["Emergency"] == "Has ER").mean() * 100))
-
-    st.subheader("Penalties & performance")
     p1, p2 = a["Penalty P1 (%)"].mean(), a["Penalty P2 (%)"].mean()
     e1, e2 = a["ERR P1 Avg"].mean(), a["ERR P2 Avg"].mean()
     n1, n2 = a["Conditions Penalized P1"].mean(), a["Conditions Penalized P2"].mean()
-    c = st.columns(5)
-    c[0].metric("Avg penalty, Period 1", pct(p1, 2))
-    c[1].metric("Avg penalty, Period 2", pct(p2, 2), f"{p2 - p1:+.2f} pts", delta_color="inverse")
-    c[2].metric("Hospitals penalized, Period 1", pct((a["Penalty P1 (%)"] > 0).mean() * 100))
-    c[3].metric("Hospitals penalized, Period 2", pct((a["Penalty P2 (%)"] > 0).mean() * 100))
-    c[4].metric("Avg ERR, Period 1 → Period 2", f"{e1:.3f} → {e2:.3f}", f"{e2 - e1:+.4f}",
-                delta_color="inverse")
-    c = st.columns(3)
-    c[0].metric("Hospitals that improved", pct(a["Improved"].mean() * 100))
-    c[1].metric("Conditions penalized, Period 1 (avg)", num(n1, 2))
-    c[2].metric("Conditions penalized, Period 2 (avg)", num(n2, 2), f"{n2 - n1:+.2f}",
-                delta_color="inverse")
+    q1 = (a["Penalty P1 (%)"] > 0).mean() * 100
+    q2 = (a["Penalty P2 (%)"] > 0).mean() * 100
+
+    section("Hospital overview")
+    kpi_row([
+        {"icon": "🏥", "label": "Hospitals", "value": f"{len(d):,}",
+         "sub": "In both CMS periods"},
+        {"icon": "🔬", "label": "Analysis sample", "value": f"{len(a):,}",
+         "sub": f"{len(a) / len(d) * 100:.0f}% of hospitals"},
+        {"icon": "🏛️", "label": "Government-owned",
+         "value": pct((d["Ownership"] == "Government").mean() * 100)},
+        {"icon": "🏢", "label": "Non-government owned",
+         "value": pct((d["Ownership"] == "Non-Government").mean() * 100)},
+        {"icon": "🚑", "label": "Have emergency services",
+         "value": pct((d["Emergency"] == "Has ER").mean() * 100)},
+    ])
+
+    section("HRRP penalties")
+    kpi_row([
+        {"icon": "💲", "label": "Avg penalty, Period 1", "value": pct(p1, 2)},
+        {"icon": "💲", "label": "Avg penalty, Period 2", "value": pct(p2, 2),
+         "sub": f"{p2 - p1:+.2f} pts vs Period 1", "tone": "good" if p2 < p1 else "bad"},
+        {"icon": "⚠️", "label": "Hospitals penalized, Period 1", "value": pct(q1)},
+        {"icon": "⚠️", "label": "Hospitals penalized, Period 2", "value": pct(q2),
+         "sub": f"{q2 - q1:+.1f} pts vs Period 1", "tone": "good" if q2 < q1 else "bad"},
+    ])
+
+    section("Readmission performance")
+    kpi_row([
+        {"icon": "📉", "label": "Avg ERR, Period 1 → Period 2",
+         "value": f"{e1:.3f} → {e2:.3f}",
+         "sub": f"{e2 - e1:+.4f} change", "tone": "good" if e2 < e1 else "bad"},
+        {"icon": "✅", "label": "Hospitals that improved",
+         "value": pct(a["Improved"].mean() * 100), "sub": "ERR went down"},
+        {"icon": "📋", "label": "Conditions penalized, Period 1 (avg)", "value": num(n1, 2),
+         "sub": "out of 6"},
+        {"icon": "📋", "label": "Conditions penalized, Period 2 (avg)", "value": num(n2, 2),
+         "sub": f"{n2 - n1:+.2f} vs Period 1", "tone": "good" if n2 < n1 else "bad"},
+    ])
+
     st.markdown("---")
     col1, col2 = st.columns([1, 2])
     with col1:
@@ -289,14 +337,19 @@ with tabs[1]:
     st.subheader("Do bigger penalties lead to better readmission performance?")
     gs = H.group_summary(a, "Penalty Group")
 
-    c = st.columns(4)
-    for i, g in enumerate(H.GROUP_ORDER):
+    icons = {"None": "⚪", "Low (0-0.5%)": "🔵", "Medium (0.5-1%)": "🔷", "High (>1%)": "🔶"}
+    cards = []
+    for g in H.GROUP_ORDER:
         row = gs[gs["Penalty Group"] == g]
         if row.empty:
             continue
         r = row.iloc[0]
-        c[i].metric(f"{g}: % improved", pct(r["Pct_Improved"]),
-                    f"Avg improvement {r['Improvement']:+.3f}")
+        cards.append({"icon": icons[g], "label": f"{g} penalty: % improved",
+                      "value": pct(r["Pct_Improved"]),
+                      "sub": f"Avg improvement {r['Improvement']:+.3f}",
+                      "tone": "good" if r["Improvement"] > 0 else "bad"})
+    section("Hospitals that improved, by Period 1 penalty group")
+    kpi_row(cards)
 
     col1, col2 = st.columns(2)
     with col1:
