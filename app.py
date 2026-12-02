@@ -24,11 +24,11 @@ import hrrp_data as H
 st.set_page_config(page_title="HRRP Penalty & Readmission Dashboard",
                    page_icon="🏥", layout="wide")
  
-BG, CARD, BORDER, TEXT, MUTED = "#0B1220", "#152238", "#24324D", "#E6EDF7", "#94A3B8"
-BLUE, AMBER, GREEN, RED, SLATE = "#4FA3FF", "#F5B041", "#34D399", "#F87171", "#64748B"
-GROUP_COLORS = {"None": "#64748B", "Low (0-0.5%)": "#4FA3FF",
+BG, CARD, BORDER, TEXT, MUTED = "#0B1220", "#16233B", "#2A3A5C", "#FFFFFF", "#CBD5E1"
+BLUE, AMBER, GREEN, RED, SLATE = "#4FA3FF", "#F5B041", "#34D399", "#F87171", "#94A3B8"
+GROUP_COLORS = {"None": "#94A3B8", "Low (0-0.5%)": "#4FA3FF",
                 "Medium (0.5-1%)": "#A78BFA", "High (>1%)": "#F5B041"}
-PERIOD_COLORS = {"Period 1": "#64748B", "Period 2": BLUE}
+PERIOD_COLORS = {"Period 1": "#94A3B8", "Period 2": BLUE}
 TWO_COLORS = [BLUE, AMBER]
 STATUS_COLORS = {"Penalized in Period 1": BLUE, "Not penalized in Period 1": SLATE}
  
@@ -36,9 +36,12 @@ STATUS_COLORS = {"Penalized in Period 1": BLUE, "Not penalized in Period 1": SLA
 pio.templates["hrrp_dark"] = go.layout.Template(pio.templates["plotly_dark"])
 pio.templates["hrrp_dark"].layout.update(
     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-    font=dict(color=TEXT, size=12), title=dict(font=dict(size=15, color=TEXT)),
-    xaxis=dict(gridcolor="#1F2C45", zerolinecolor="#2C3B5A"),
-    yaxis=dict(gridcolor="#1F2C45", zerolinecolor="#2C3B5A"),
+    font=dict(color=TEXT, size=13), title=dict(font=dict(size=16, color=TEXT)),
+    legend=dict(font=dict(color=TEXT)),
+    xaxis=dict(gridcolor="#22314F", zerolinecolor="#3A4D74", tickfont=dict(color=MUTED),
+               title=dict(font=dict(color=TEXT))),
+    yaxis=dict(gridcolor="#22314F", zerolinecolor="#3A4D74", tickfont=dict(color=MUTED),
+               title=dict(font=dict(color=TEXT))),
     colorway=[BLUE, AMBER, "#A78BFA", GREEN, RED, "#22D3EE"])
 pio.templates.default = "hrrp_dark"
  
@@ -46,8 +49,14 @@ st.markdown(f"""
 <style>
 div[data-testid="stMetric"] {{background:{CARD};border:1px solid {BORDER};
     border-radius:12px;padding:12px 16px;}}
-div[data-testid="stMetricLabel"] p {{font-size:0.85rem;color:{MUTED};}}
-div[data-testid="stMetricValue"] {{color:{TEXT};}}
+div[data-testid="stMetricLabel"] p {{font-size:0.95rem;font-weight:600;color:{MUTED} !important;}}
+div[data-testid="stMetricValue"] {{color:#FFFFFF !important;font-weight:700;}}
+.stApp, .stApp p, .stApp li, .stApp label {{color:{TEXT};}}
+h1, h2, h3, h4, h5 {{color:#FFFFFF !important;}}
+button[data-baseweb="tab"] p {{color:{TEXT} !important;font-size:1rem;font-weight:600;}}
+button[data-baseweb="tab"][aria-selected="true"] p {{color:{AMBER} !important;}}
+section[data-testid="stSidebar"] * {{color:{TEXT};}}
+div[data-testid="stExpander"] summary p {{color:#FFFFFF !important;font-weight:600;}}
 .rq {{background:linear-gradient(90deg,#1B2A47,#152238);border-left:6px solid {AMBER};
     border-radius:10px;padding:14px 18px;margin:4px 0 14px 0;font-size:1.15rem;color:{TEXT};}}
 .rq b {{color:{AMBER};}}
@@ -56,7 +65,6 @@ div[data-testid="stMetricValue"] {{color:{TEXT};}}
 .caution {{background:#2A2112;border-left:5px solid {AMBER};padding:10px 14px;
     border-radius:8px;margin:6px 0 16px 0;color:{TEXT};}}
 .note {{color:{MUTED};font-size:0.85rem;margin-top:-6px;}}
-h1, h2, h3 {{color:{TEXT};}}
 </style>""", unsafe_allow_html=True)
  
  
@@ -73,9 +81,10 @@ def note(text):
  
  
 def show(fig, height=380):
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=55, b=10),
-                      legend_title_text="")
-    st.plotly_chart(fig, use_container_width=True)
+    fig.update_layout(height=height, margin=dict(l=10, r=10, t=60, b=10),
+                      legend_title_text="", title_font=dict(color=TEXT, size=16),
+                      font=dict(color=TEXT))
+    st.plotly_chart(fig, use_container_width=True, theme=None)
  
  
 def pct(x, d=1):
@@ -111,16 +120,10 @@ def load(source):
  
 default_file = Path(__file__).parent / "Hospital Data.xlsx"
 st.sidebar.title("🏥 HRRP Dashboard")
-uploaded = st.sidebar.file_uploader("Data file (Hospital Data.xlsx)", type=["xlsx"])
-if uploaded is not None:
-    data = load(uploaded)
-elif default_file.exists():
-    data = load(str(default_file))
-else:
-    st.title("HRRP Penalty & Readmission Dashboard")
-    st.info("Upload **Hospital Data.xlsx** in the sidebar, or place it in the same "
-            "folder as app.py.")
+if not default_file.exists():
+    st.error("Data file 'Hospital Data.xlsx' was not found next to app.py.")
     st.stop()
+data = load(str(default_file))
  
 # --------------------------------------------------------------------------
 # Sidebar filters
@@ -148,12 +151,10 @@ if f_group:
 a = H.analysis_sample(d)
  
 st.sidebar.markdown("---")
-st.sidebar.caption(
-    f"**Showing:** {len(d):,} hospitals · {len(a):,} in analysis sample\n\n"
+st.sidebar.markdown(
     "**Period 1:** Jul 2016 – Jun 2019 (FY 2021 penalties)\n\n"
     "**Period 2:** Jul 2019 – Jun 2022 (FY 2024 penalties)\n\n"
-    "**ERR improvement** = ERR Period 1 − ERR Period 2 (positive = better)\n\n"
-    "Source: CMS Provider Data Catalog & HRRP Supplemental Files")
+    "**ERR improvement:** ERR Period 1 − ERR Period 2 (positive = better)")
  
 if len(a) < 10:
     st.warning("Too few hospitals match these filters. Please widen your selection.")
@@ -166,7 +167,7 @@ st.title("Hospital Readmission Performance & HRRP Penalty Dashboard")
 st.markdown('<div class="rq"><b>Research question:</b> Do hospitals facing greater '
             'financial penalties under HRRP show better readmission performance in '
             'subsequent years?</div>', unsafe_allow_html=True)
-with st.expander("ℹ️ How to read this dashboard"):
+with st.expander("📘 Key terms used in this dashboard"):
     st.markdown("""
 - **ERR (Excess Readmission Ratio)** = a hospital's predicted readmission rate ÷ expected rate.
   **Above 1.00** = more readmissions than expected (worse). **Below 1.00** = better.
@@ -178,7 +179,7 @@ with st.expander("ℹ️ How to read this dashboard"):
  
 tabs = st.tabs(["🏥 Overview", "🎯 Main Question", "⭐ Rating & Spending",
                 "📋 Conditions Penalized & Ownership", "🩺 By Condition",
-                "🔍 Hospital Explorer", "📝 Key Findings"])
+                "📝 Key Findings"])
  
 # ==========================================================================
 # TAB 1: OVERVIEW
@@ -204,18 +205,11 @@ with tabs[0]:
     c[3].metric("Hospitals penalized, Period 2", pct((a["Penalty P2 (%)"] > 0).mean() * 100))
     c[4].metric("Avg ERR, Period 1 → Period 2", f"{e1:.3f} → {e2:.3f}", f"{e2 - e1:+.4f}",
                 delta_color="inverse")
-    c = st.columns(5)
+    c = st.columns(3)
     c[0].metric("Hospitals that improved", pct(a["Improved"].mean() * 100))
     c[1].metric("Conditions penalized, Period 1 (avg)", num(n1, 2))
     c[2].metric("Conditions penalized, Period 2 (avg)", num(n2, 2), f"{n2 - n1:+.2f}",
                 delta_color="inverse")
-    c[3].metric("Hit the max 3% penalty, Period 1",
-                f"{(a['Penalty P1 (%)'] >= 2.999).sum():,}",
-                help="Number of hospitals that received the highest possible penalty (3%)")
-    c[4].metric("Hit the max 3% penalty, Period 2",
-                f"{(a['Penalty P2 (%)'] >= 2.999).sum():,}",
-                help="Number of hospitals that received the highest possible penalty (3%)")
- 
     st.markdown("---")
     col1, col2 = st.columns([1, 2])
     with col1:
@@ -318,16 +312,24 @@ with tabs[1]:
     sc = a[["Penalty P1 (%)", "ERR Improvement", "Penalty Group", "Hospital Name"]].dropna(
         subset=["Penalty P1 (%)", "ERR Improvement"])
     fig = px.scatter(sc, x="Penalty P1 (%)", y="ERR Improvement", color="Penalty Group",
-                     opacity=0.55, color_discrete_map=GROUP_COLORS, labels=LABELS,
+                     opacity=0.35, color_discrete_map=GROUP_COLORS, labels=LABELS,
                      category_orders={"Penalty Group": H.GROUP_ORDER},
                      hover_name="Hospital Name",
                      title="Each hospital: Period 1 penalty vs ERR improvement")
     m, b = np.polyfit(sc["Penalty P1 (%)"], sc["ERR Improvement"], 1)
     xs = np.linspace(0, sc["Penalty P1 (%)"].max(), 50)
     fig.add_trace(go.Scatter(x=xs, y=m * xs + b, mode="lines", name="Trend line",
-                             line=dict(color=TEXT, width=3)))
+                             line=dict(color="#000000", width=9), showlegend=False,
+                             hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=xs, y=m * xs + b, mode="lines", name="Trend line",
+                             line=dict(color="#FDE047", width=5)))
+    fig.add_annotation(x=xs[-1], y=m * xs[-1] + b, text="Trend line", showarrow=True,
+                       arrowcolor="#FDE047", font=dict(color="#FDE047", size=14),
+                       ax=-60, ay=-40)
+    lo_, hi_ = sc["ERR Improvement"].quantile([0.005, 0.995])
+    fig.update_yaxes(range=[lo_ - 0.02, hi_ + 0.02])
     fig.add_hline(y=0, line_dash="dash", line_color=MUTED)
-    show(fig, 460)
+    show(fig, 480)
     insight("The trend line slopes upward: hospitals with bigger Period 1 penalties tended "
             "to improve more by Period 2.")
  
@@ -583,73 +585,9 @@ with tabs[4]:
         show(fig, 380)
  
 # ==========================================================================
-# TAB 6: HOSPITAL EXPLORER
+# TAB 6: KEY FINDINGS
 # ==========================================================================
 with tabs[5]:
-    st.subheader("Find a hospital")
-    names = (d["Hospital Name"].fillna("(name missing)") + " — " + d["State"].fillna("") +
-             " (ID " + d["Hospital ID"].astype(int).astype(str) + ")")
-    lookup = dict(zip(names, d.index))
-    choice = st.selectbox("Search by name, state or ID", sorted(lookup), index=None,
-                          placeholder="Start typing a hospital name…")
-    if choice:
-        h = d.loc[lookup[choice]]
-        state_avg = a[a["State"] == h["State"]]
-        c = st.columns(5)
-        c[0].metric("Penalty, Period 1", pct(h["Penalty P1 (%)"], 2),
-                    f"National avg {a['Penalty P1 (%)'].mean():.2f}%", delta_color="off")
-        c[1].metric("Penalty, Period 2", pct(h["Penalty P2 (%)"], 2),
-                    None if pd.isna(h["Penalty P2 (%)"]) or pd.isna(h["Penalty P1 (%)"])
-                    else f"{h['Penalty P2 (%)'] - h['Penalty P1 (%)']:+.2f} pts",
-                    delta_color="inverse")
-        c[2].metric("Avg ERR, Period 1 → Period 2",
-                    f"{num(h['ERR P1 Avg'])} → {num(h['ERR P2 Avg'])}")
-        improved = pd.notna(h["ERR Improvement"]) and h["ERR Improvement"] > 0
-        c[3].metric("ERR improvement", num(h["ERR Improvement"], 4),
-                    "Improved" if improved else "Same or worse",
-                    delta_color="normal" if improved else "inverse")
-        c[4].metric("Star rating", "–" if pd.isna(h["Hospital Rating"])
-                    else f"{int(h['Hospital Rating'])} ★")
-        own = h["Ownership"] if pd.notna(h["Ownership"]) else "Ownership n/a"
-        er = h["Emergency"] if pd.notna(h["Emergency"]) else ""
-        ncp = "" if pd.isna(h["Conditions Penalized P1"]) else int(h["Conditions Penalized P1"])
-        city = h.get("City", "")
-        city = "" if pd.isna(city) else f"{city}, "
-        st.caption(f"{city}{h['State']} · {own} · {er} · Penalty group: {h['Penalty Group']}"
-                   f" · Conditions penalized in Period 1: {ncp}")
- 
-        rows = []
-        for c_, name in H.CONDITIONS.items():
-            pen = h[f"{c_} Penalty P1"]
-            rows.append({"Condition": name,
-                         "Penalized in Period 1": "Yes" if pen == 1 else ("No" if pen == 0 else "–"),
-                         "ERR Period 1": h[f"{c_} ERR P1"], "ERR Period 2": h[f"{c_} ERR P2"],
-                         "Improvement": h[f"{c_} Improvement"],
-                         "State avg improvement": state_avg[f"{c_} Improvement"].mean()})
-        hc = pd.DataFrame(rows)
-        col1, col2 = st.columns([3, 2])
-        with col1:
-            long = hc.melt(id_vars="Condition", value_vars=["ERR Period 1", "ERR Period 2"],
-                           var_name="Period", value_name="ERR").dropna()
-            long["Period"] = long["Period"].str.replace("ERR ", "")
-            fig = px.bar(long, x="Condition", y="ERR", color="Period", barmode="group",
-                         color_discrete_map=PERIOD_COLORS, text="ERR",
-                         title="This hospital's ERR by condition")
-            fig.update_traces(texttemplate="%{text:.3f}", textposition="outside")
-            fig.add_hline(y=1, line_dash="dot", line_color=RED,
-                          annotation_text="1.00 = expected")
-            show(fig, 380)
-        with col2:
-            st.dataframe(hc.style.format({"ERR Period 1": "{:.4f}", "ERR Period 2": "{:.4f}",
-                                          "Improvement": "{:+.4f}",
-                                          "State avg improvement": "{:+.4f}"}, na_rep="–"),
-                         hide_index=True, use_container_width=True)
-            st.caption("Blank (–) = CMS did not report the value (usually too few cases).")
- 
-# ==========================================================================
-# TAB 7: KEY FINDINGS
-# ==========================================================================
-with tabs[6]:
     st.subheader("Answers to the research questions")
     st.markdown("""
 #### 🎯 Main question: Do hospitals facing greater HRRP penalties show better readmission performance later?
