@@ -24,12 +24,12 @@ import hrrp_data as H
 st.set_page_config(page_title="HRRP Penalty & Readmission Dashboard",
                    page_icon="🏥", layout="wide")
 
-BG, CARD, BORDER, TEXT, MUTED = "#0B1220", "#16233B", "#2A3A5C", "#FFFFFF", "#CBD5E1"
-BLUE, AMBER, GREEN, RED, SLATE = "#4FA3FF", "#F5B041", "#34D399", "#F87171", "#94A3B8"
-GROUP_COLORS = {"None": "#94A3B8", "Low (0-0.5%)": "#4FA3FF",
-                "Medium (0.5-1%)": "#A78BFA", "High (>1%)": "#F5B041"}
-PERIOD_COLORS = {"Period 1": "#94A3B8", "Period 2": BLUE}
-TWO_COLORS = [BLUE, AMBER]
+BG, CARD, BORDER, TEXT, MUTED = "#061A30", "#12355B", "#1F4A78", "#FFFFFF", "#C9D8EA"
+BLUE, AMBER, GREEN, RED, SLATE = "#1E9BF0", "#F5C542", "#2ECC71", "#FF6B6B", "#7F9BBD"
+GROUP_COLORS = {"None": "#7F9BBD", "Low (0-0.5%)": "#1E9BF0",
+                "Medium (0.5-1%)": "#5BC0FF", "High (>1%)": "#B3E0FF"}
+PERIOD_COLORS = {"Period 1": "#7F9BBD", "Period 2": BLUE}
+TWO_COLORS = [BLUE, "#4DD0E1"]
 STATUS_COLORS = {"Penalized in Period 1": BLUE, "Not penalized in Period 1": SLATE}
 
 # Plotly dark template that matches the app
@@ -38,23 +38,23 @@ pio.templates["hrrp_dark"].layout.update(
     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
     font=dict(color=TEXT, size=13), title=dict(font=dict(size=16, color=TEXT)),
     legend=dict(font=dict(color=TEXT)),
-    xaxis=dict(gridcolor="#22314F", zerolinecolor="#3A4D74", tickfont=dict(color=MUTED),
+    xaxis=dict(gridcolor="#143A61", zerolinecolor="#2A5C8F", tickfont=dict(color=MUTED),
                title=dict(font=dict(color=TEXT))),
-    yaxis=dict(gridcolor="#22314F", zerolinecolor="#3A4D74", tickfont=dict(color=MUTED),
+    yaxis=dict(gridcolor="#143A61", zerolinecolor="#2A5C8F", tickfont=dict(color=MUTED),
                title=dict(font=dict(color=TEXT))),
-    colorway=[BLUE, AMBER, "#A78BFA", GREEN, RED, "#22D3EE"])
+    colorway=[BLUE, "#4DD0E1", "#5BC0FF", GREEN, AMBER, RED])
 pio.templates.default = "hrrp_dark"
 
 st.markdown(f"""
 <style>
 div[data-testid="stMetric"] {{background:{CARD};border:1px solid {BORDER};
-    border-radius:12px;padding:12px 16px;}}
+    border-radius:8px;padding:12px 16px;box-shadow:0 2px 6px rgba(0,0,0,0.35);}}
 div[data-testid="stMetricLabel"] p {{font-size:0.95rem;font-weight:600;color:{MUTED} !important;}}
 div[data-testid="stMetricValue"] {{color:#FFFFFF !important;font-weight:700;}}
 /* Force dark background everywhere, even if the light theme is selected */
 .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{background-color:{BG} !important;}}
 [data-testid="stHeader"] {{background-color:{BG} !important;}}
-section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {{background-color:#0F1A2E !important;}}
+section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {{background:linear-gradient(180deg,#0E3563,#0A2445) !important;}}
 .stApp, .stApp p, .stApp li, .stApp label, .stApp span {{color:{TEXT};}}
 div[data-baseweb="select"] > div {{background-color:{CARD} !important;border-color:{BORDER} !important;}}
 div[data-baseweb="select"] * {{color:{TEXT} !important;}}
@@ -68,12 +68,12 @@ button[data-baseweb="tab"] p {{color:{TEXT} !important;font-size:1rem;font-weigh
 button[data-baseweb="tab"][aria-selected="true"] p {{color:{AMBER} !important;}}
 section[data-testid="stSidebar"] * {{color:{TEXT};}}
 div[data-testid="stExpander"] summary p {{color:#FFFFFF !important;font-weight:600;}}
-.rq {{background:linear-gradient(90deg,#1B2A47,#152238);border-left:6px solid {AMBER};
+.rq {{background:linear-gradient(90deg,#12355B,#0B2746);border-left:6px solid {AMBER};
     border-radius:10px;padding:14px 18px;margin:4px 0 14px 0;font-size:1.15rem;color:{TEXT};}}
 .rq b {{color:{AMBER};}}
-.insight {{background:#0F2A22;border-left:5px solid {GREEN};padding:10px 14px;
+.insight {{background:#0B2A3F;border-left:5px solid {GREEN};padding:10px 14px;
     border-radius:8px;margin:6px 0 16px 0;color:{TEXT};}}
-.caution {{background:#2A2112;border-left:5px solid {AMBER};padding:10px 14px;
+.caution {{background:#2B2614;border-left:5px solid {AMBER};padding:10px 14px;
     border-radius:8px;margin:6px 0 16px 0;color:{TEXT};}}
 .note {{color:{MUTED};font-size:0.85rem;margin-top:-6px;}}
 </style>""", unsafe_allow_html=True)
@@ -268,7 +268,7 @@ with tabs[0]:
                             scope="usa", hover_data={"Hospitals": True},
                             color_continuous_scale="Blues" if col == "Penalty" else "RdYlGn",
                             title=f"{metric} by state")
-        fig.update_geos(bgcolor="rgba(0,0,0,0)", lakecolor=BG, landcolor="#1B2A47",
+        fig.update_geos(bgcolor="rgba(0,0,0,0)", lakecolor=BG, landcolor="#12355B",
                         subunitcolor=BORDER)
         show(fig, 430)
     with col2:
@@ -444,7 +444,7 @@ with tabs[3]:
     with col1:
         fig = go.Figure()
         fig.add_bar(x=cp["Label"], y=cp["Hospitals"], name="Number of hospitals",
-                    marker_color="#24324D", yaxis="y2",
+                    marker_color="#1F4A78", yaxis="y2",
                     text=cp["Hospitals"], textposition="inside")
         fig.add_scatter(x=cp["Label"], y=cp["Pct_Improved"],
                         mode="lines+markers+text", name="% improved",
