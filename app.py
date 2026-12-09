@@ -431,9 +431,12 @@ with tabs[2]:
     fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
     show(fig, 400)
     note("Lower ERR indicates better performance. Dotted line = ERR 1.00 (as expected).")
-    insight("Yes. ERR falls steadily from 1-star to 5-star hospitals in both periods. "
-            "However, star rating was not linked to how much hospitals improved "
-            "(r = −0.04, p = .07).")
+    insight("<b>Yes.</b> ERR falls steadily from 1-star to 5-star hospitals in both periods, "
+            "but star rating was not linked to how much hospitals improved."
+            "<br><b>r = −0.04</b> means there is almost no relationship between star rating "
+            "and improvement (r runs from −1 to +1, and 0 means no link)."
+            "<br><b>p = .07</b> is above the .05 cutoff, so this tiny link could easily be due "
+            "to chance and is not statistically significant.")
  
     st.markdown("---")
     st.subheader("Q2. Do hospitals with higher Medicare spending per patient "
@@ -453,8 +456,12 @@ with tabs[2]:
     fig.add_hline(y=1, line_dash="dot", line_color=MUTED)
     fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
     show(fig, 400)
-    insight("Yes, slightly. Higher-spending hospitals have slightly higher (worse) ERR "
-            "(r = 0.20, a weak link). Spending has almost no link to how much hospitals improved.")
+    insight("<b>Yes, slightly.</b> Higher-spending hospitals have slightly higher (worse) ERR, "
+            "but spending has almost no link to how much hospitals improved."
+            "<br><b>r = 0.20</b> means a weak positive link: as spending goes up, ERR tends to "
+            "go up a little."
+            "<br>Because the link is weak, spending explains only a small part of why hospitals "
+            "differ in ERR.")
  
     st.markdown("---")
     st.subheader("Q3. Did the penalty work differently for high- vs low-spending hospitals?")
@@ -469,9 +476,12 @@ with tabs[2]:
     fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
     show(fig, 400)
     p_int = H.interaction_p(sa, "MSPB Score")
-    insight("No. The two lines move together: in both spending groups, the bigger the penalty, "
-            "the more hospitals improved. A statistical test found no meaningful difference "
-            f"between the two groups (p = {H.fmt_p(p_int)}).")
+    insight("<b>No.</b> The two lines move together: in both spending groups, the bigger the "
+            "penalty, the more hospitals improved."
+            f"<br><b>p = {H.fmt_p(p_int)}</b> comes from a test of whether the penalty effect "
+            "differs between high- and low-spending hospitals."
+            "<br>Because it is far above the .05 cutoff, there is no evidence that spending "
+            "changed how hospitals responded to penalties.")
  
 # ==========================================================================
 # TAB 4: CONDITIONS PENALIZED & OWNERSHIP (Q4, Q5)
@@ -516,38 +526,62 @@ with tabs[3]:
     fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
     show(fig, 400)
     p_own = H.interaction_p(oa, "Hospital Ownership")
-    insight("No. Government and non-government hospitals followed the same pattern: the bigger "
-            "the penalty, the more they improved. A statistical test found no meaningful "
-            f"difference between them (p = {H.fmt_p(p_own)}).")
+    insight("<b>No.</b> Government and non-government hospitals followed the same pattern: "
+            "the bigger the penalty, the more they improved."
+            f"<br><b>p = {H.fmt_p(p_own)}</b> comes from a test of whether the penalty effect "
+            "differs between government and non-government hospitals."
+            "<br>Because it is far above the .05 cutoff, there is no evidence that ownership "
+            "changed how hospitals responded to penalties.")
  
 # ==========================================================================
 # TAB 5: BY CONDITION (Q6)
 # ==========================================================================
 with tabs[4]:
     st.subheader("Q6. Did a penalty on a condition lead to improvement on that same condition?")
-    note("Each bar shows how much more a hospital improved on a condition when it was penalized "
-         "on that condition, compared with similar hospitals that started at the same ERR.")
     ce = H.condition_effects(a)
     if not ce.empty:
-        ces = ce.sort_values("Effect of Being Penalized").copy()
-        ces["CI"] = ces["Std. Error"] * 1.96
-        ces["Result"] = np.where(ces["p-value"] < 0.05, "Significant (p < .05)",
-                                 "Not significant")
-        ces["p label"] = "p = " + ces["p-value"].map(H.fmt_p)
+        ces = ce.sort_values("p-value").copy()
+ 
+        def verdict(p):
+            if p < 0.05:
+                return "Significant", "good"
+            if p < 0.10:
+                return "Close", "neutral"
+            return "No clear effect", "bad"
+ 
+        section("Result for each condition (penalty on a condition → improvement on that condition)")
+        cards = []
+        for _, r in ces.iterrows():
+            v, tone = verdict(r["p-value"])
+            cards.append({"label": r["Condition"], "value": v,
+                          "sub": f"p = {H.fmt_p(r['p-value'])}", "tone": tone})
+        kpi_row(cards)
+ 
+        ces["Result"] = ces["p-value"].map(lambda p: verdict(p)[0])
+        ces = ces.sort_values("Effect of Being Penalized")
         fig = px.bar(ces, x="Effect of Being Penalized", y="Condition", orientation="h",
-                     color="Result", error_x="CI", text="p label",
-                     hover_data={"Hospitals": True, "p label": False},
-                     color_discrete_map={"Significant (p < .05)": GREEN,
-                                         "Not significant": SLATE},
-                     title="Extra improvement if penalized on that condition (95% CI)")
-        fig.update_traces(textposition="outside", cliponaxis=False)
+                     color="Result", text="Effect of Being Penalized",
+                     hover_data={"Hospitals": True},
+                     color_discrete_map={"Significant": GREEN, "Close": AMBER,
+                                         "No clear effect": SLATE},
+                     category_orders={"Result": ["Significant", "Close", "No clear effect"]},
+                     title="Extra ERR improvement for hospitals penalized on that condition")
+        fig.update_traces(texttemplate="%{text:+.4f}", textposition="outside",
+                          cliponaxis=False)
         fig.add_vline(x=0, line_color=TEXT)
-        fig.update_xaxes(title="Extra ERR improvement vs. similar non-penalized hospitals")
+        fig.update_xaxes(title="Extra ERR improvement (bigger bar to the right = more improvement)")
+        fig.update_yaxes(title="")
         fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
-        show(fig, 420)
-    insight("Partly. Penalties were linked to improvement for <b>heart failure</b> and "
-            "<b>pneumonia</b>. Heart attack was close. COPD and the two surgical "
-            "conditions showed no clear effect.")
+        show(fig, 400)
+        note("Compared with hospitals that started at the same ERR for that condition "
+             "but were not penalized on it.")
+    insight("<b>Partly.</b> A penalty on <b>heart failure</b> or <b>pneumonia</b> was linked to "
+            "more improvement on that same condition (p < .001). Heart attack was close "
+            "(p = .065), and COPD, CABG and hip/knee showed no clear effect."
+            "<br>The bars show how much more a penalized hospital improved on that condition "
+            "than a similar hospital that was not penalized on it."
+            "<br>Green = statistically significant (p below .05), amber = close (p between .05 "
+            "and .10), grey = no clear effect (could be due to chance).")
  
 # ==========================================================================
 # TAB 6: KEY FINDINGS
