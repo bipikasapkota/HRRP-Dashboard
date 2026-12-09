@@ -588,31 +588,75 @@ with tabs[4]:
 # ==========================================================================
 with tabs[5]:
     st.subheader("Answers to the research questions")
-    note("Numbers below are from the full analysis sample (SAS results) and do not change "
-         "with the sidebar filters.")
-    st.markdown("")
  
-    st.markdown('<div class="rq"><b>Main question: Yes, but less than it first appears.</b> '
-                'Hospitals with larger penalties were more likely to improve: 81% of '
-                'high-penalty hospitals improved, compared to 17% with no penalty. The link '
-                'stayed statistically significant after accounting for each hospital\'s '
-                'starting ERR (p < .0001), but it was about two-thirds smaller. This shows an '
-                'association, not proof that penalties caused the improvement.</div>',
-                unsafe_allow_html=True)
+    st.markdown('<div class="rq"><b>Main question: Yes, but less than it first appears.</b>'
+                '<br>• 81% of high-penalty hospitals improved, compared to only 17% of '
+                'hospitals with no penalty.'
+                '<br>• When we compare hospitals that started at the same ERR, the link is '
+                'smaller but still statistically significant.'
+                '<br>• This shows penalties are <b>linked</b> to improvement, not proof that '
+                'they <b>caused</b> it.</div>', unsafe_allow_html=True)
  
-    st.markdown("""
-| Question | Answer | Key evidence |
-|---|---|---|
-| **Q1.** Do higher-rated hospitals have lower ERR? | **Yes** | ERR falls from 1.037 (1-star) to 0.976 (5-star). Rating is not linked to improvement (r = −0.04, p = .07). |
-| **Q2.** Do higher-spending hospitals have worse ERR? | **Yes, slightly** | High spenders 1.010 vs. low spenders 0.991. Weak link (r = 0.20). |
-| **Q3.** Did the penalty work differently by spending? | **No** | Both spending groups follow the same pattern (p = .929). |
-| **Q4.** Were hospitals penalized on more conditions more likely to improve? | **Yes** | 16% improved with no conditions penalized vs. 91% with all six. |
-| **Q5.** Did government hospitals respond differently? | **No** | High-penalty group: 81% non-government vs. 79% government improved (p = .984). |
-| **Q6.** Did a penalty on a condition lead to improvement on that condition? | **Partly** | Yes for heart failure (p = .0008) and pneumonia (p = .0009). Heart attack close (p = .065). No clear effect for COPD, CABG, hip/knee. |
-""")
+    BADGE = {"Yes": GREEN, "Yes, slightly": GREEN, "No": BLUE, "Partly": AMBER}
+    FINDINGS = [
+        ("Q1", "Do higher-rated hospitals have better (lower) ERR?", "Yes",
+         "Average ERR drops from <b>1.037</b> (1-star) to <b>0.976</b> (5-star).<br>"
+         "Rating vs. improvement: r = −0.04, p = .07.",
+         "Better-rated hospitals have fewer readmissions, but rating did not predict "
+         "which hospitals improved."),
+        ("Q2", "Do higher-spending hospitals have worse (higher) ERR?", "Yes, slightly",
+         "Average ERR: <b>1.010</b> for high spenders vs. <b>0.991</b> for low spenders.<br>"
+         "r = 0.20 (weak link).",
+         "Spending more per patient goes with slightly more readmissions, but the link "
+         "is weak."),
+        ("Q3", "Did penalties work differently for high- and low-spending hospitals?", "No",
+         "In both groups, about <b>17%</b> improved with no penalty and about <b>80%</b> "
+         "with a high penalty.<br>p = .929.",
+         "Penalties worked the same way regardless of spending."),
+        ("Q4", "Were hospitals penalized on more conditions more likely to improve?", "Yes",
+         "<b>16%</b> improved with no conditions penalized vs. <b>91%</b> with all six.",
+         "More conditions penalized went with more improvement, though part of this is "
+         "regression to the mean."),
+        ("Q5", "Did government hospitals respond differently?", "No",
+         "High-penalty group: <b>81%</b> of non-government vs. <b>79%</b> of government "
+         "hospitals improved.<br>p = .984.",
+         "Ownership did not change how hospitals responded to penalties."),
+        ("Q6", "Did a penalty on a condition lead to improvement on that same condition?",
+         "Partly",
+         "Significant: <b>heart failure</b> (p = .0008) and <b>pneumonia</b> (p = .0009).<br>"
+         "Close: heart attack (p = .065).<br>"
+         "No clear effect: COPD, CABG, hip/knee (p > .40).",
+         "Penalties were linked to improvement mainly for common medical conditions, "
+         "not for surgical ones."),
+    ]
  
-    st.markdown("")
-    st.markdown("#### 💡 How to read the numbers")
+    rows = ""
+    for q, question, ans, found, means in FINDINGS:
+        col = BADGE[ans]
+        rows += (f'<tr><td class="kf-q"><span class="kf-num">{q}</span>{question}</td>'
+                 f'<td class="kf-a"><span class="kf-badge" style="color:{col};'
+                 f'border-color:{col};">{ans}</span></td>'
+                 f'<td>{found}</td><td>{means}</td></tr>')
+    st.markdown(
+        f'<style>'
+        f'.kf {{width:100%;border-collapse:collapse;margin:8px 0 18px 0;font-size:0.95rem;}}'
+        f'.kf th {{background:{CARD};color:{AMBER};text-align:left;padding:10px 12px;'
+        f'border-bottom:2px solid {AMBER};font-weight:700;}}'
+        f'.kf td {{padding:12px;border-bottom:1px solid {BORDER};vertical-align:top;'
+        f'color:{TEXT};line-height:1.45;}}'
+        f'.kf tr:nth-child(even) td {{background:rgba(18,53,91,0.35);}}'
+        f'.kf-q {{font-weight:600;}}'
+        f'.kf-num {{display:inline-block;color:{AMBER};font-weight:700;margin-right:6px;}}'
+        f'.kf-a {{white-space:nowrap;}}'
+        f'.kf-badge {{display:inline-block;padding:3px 12px;border:1.5px solid;'
+        f'border-radius:999px;font-weight:700;background:rgba(0,0,0,0.25);}}'
+        f'</style>'
+        f'<table class="kf"><colgroup><col style="width:28%"><col style="width:11%">'
+        f'<col style="width:33%"><col style="width:28%"></colgroup>'
+        f'<thead><tr><th>Question</th><th>Answer</th><th>What we found</th>'
+        f'<th>What it means</th></tr></thead><tbody>{rows}</tbody></table>',
+        unsafe_allow_html=True)
+ 
     st.markdown("""
 - **p-value:** below **.05** = statistically significant (unlikely to be chance). Above .05 = could be chance.
 - **r (correlation):** runs from −1 to +1. **0 = no link**, around 0.2 = weak, around 0.5 = moderate.
@@ -621,10 +665,17 @@ with tabs[5]:
  
     st.markdown("#### ⚠️ Limitations")
     st.markdown("""
-- **Regression to the mean:** the worst hospitals got the biggest penalties and tend to drift back toward average on their own.
-- **COVID-19:** Period 2 (Jul 2019 – Jun 2022) includes the pandemic, which changed hospital care.
-- **Association, not cause:** this is an observational study.
-- **Missing data:** CMS hides results for hospitals with too few cases, especially CABG and hip/knee.
-- **Only two time periods:** we can see change, but not whether it lasts.
+- **COVID-19:** Period 2 (July 2019 – June 2022) includes the pandemic, which changed patient volumes and
+  hospital care. CMS also adjusted HRRP rules for this time, so some changes in ERR may reflect COVID rather
+  than penalties.
+- **Regression to the mean:** hospitals with the worst ERR received the biggest penalties and were also the
+  most likely to move back toward average naturally, which can make penalties look more effective than they are.
+- **Relationship, not cause:** this is an observational study, so it shows that penalties are linked to
+  improvement, not that they caused it.
+- **Missing data:** CMS does not report results for hospitals with too few cases, so many hospitals are
+  missing data for some conditions, especially CABG and hip/knee replacement.
+- **Star ratings include readmissions:** CMS star ratings are partly based on readmission measures, so some
+  link between rating and ERR is expected.
+- **Only two time periods:** comparing two periods shows change, but not whether improvements last over time.
 """)
  
