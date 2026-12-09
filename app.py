@@ -401,59 +401,7 @@ with tabs[1]:
     insight("The trend line slopes upward: hospitals with bigger Period 1 penalties tended "
             "to improve more by Period 2.")
  
-    # ---------------- Regression analysis (static SAS output) ----------------
     st.markdown("---")
-    st.markdown("#### Regression analysis")
-    caution("<b>Full-sample SAS results.</b> These numbers come from the SAS regression "
-            "models run on the full analysis sample. They are fixed and are "
-            "<b>not affected by the dashboard filters</b>.")
- 
-    # Outcome: ERR improvement (Period 1 − Period 2). Predictor of interest: Period 1 penalty (%).
-    # Fill in any value marked None from the SAS output; it shows as "–" until then.
-    SAS_MODELS = [
-        {"Model": "Model 1: Penalty only",
-         "Controls": "None",
-         "B": None, "p": None, "R2": None, "N": None},
-        {"Model": "Model 2: + Baseline ERR",
-         "Controls": "Period 1 ERR",
-         "B": None, "p": None, "R2": None, "N": None},
-        {"Model": "Model 3: + Ownership & emergency services",
-         "Controls": "Period 1 ERR, ownership, emergency services",
-         "B": 0.013, "p": "< .0001", "R2": None, "N": None},
-    ]
- 
-    def _fmt_p(v):
-        if v is None:
-            return "–"
-        return v if isinstance(v, str) else H.fmt_p(v)
- 
-    reg_tbl = pd.DataFrame([{
-        "Model": r["Model"],
-        "Controls": r["Controls"],
-        "Penalty coefficient (B)": "–" if r["B"] is None else f"{r['B']:.3f}",
-        "p-value": _fmt_p(r["p"]),
-        "R²": "–" if r["R2"] is None else f"{r['R2']:.3f}",
-        "Hospitals (N)": "–" if r["N"] is None else f"{r['N']:,}",
-    } for r in SAS_MODELS])
-    st.dataframe(reg_tbl, hide_index=True, use_container_width=True)
-    note("Outcome: ERR improvement (Period 1 − Period 2; positive = better). "
-         "B = change in ERR improvement for each 1-percentage-point higher Period 1 penalty.")
- 
-    st.markdown("""
-**How the relationship changes when controls are added**
-- **Model 1 (penalty only):** shows the raw link between Period 1 penalty and later ERR
-  improvement. This includes regression to the mean, because hospitals with the worst
-  starting ERR received the largest penalties and also had the most room to move back
-  toward average.
-- **Model 2 (+ baseline ERR):** compares hospitals that started at the same ERR level,
-  which separates the penalty's link to improvement from regression to the mean.
-- **Model 3 (+ ownership and emergency services):** also accounts for differences in
-  hospital type. After all controls, the penalty coefficient is about two-thirds smaller
-  than in the penalty-only model but remains positive and statistically significant
-  (B = 0.013, p < .0001): among similar hospitals that started at the same ERR, a higher
-  penalty was still linked to somewhat more improvement.
-""")
- 
     # ---------------- Final answer ----------------
     st.markdown('<div class="rq"><b>Answer:</b> Hospitals facing larger financial penalties '
                 'were more likely to improve their readmission performance. This relationship '
