@@ -398,16 +398,18 @@ with tabs[1]:
     fig.update_yaxes(range=[lo_ - 0.02, hi_ + 0.02])
     fig.add_hline(y=0, line_dash="dash", line_color=MUTED)
     show(fig, 480)
-    insight("The trend line slopes upward: hospitals with bigger Period 1 penalties tended "
-            "to improve more by Period 2.")
- 
-    st.markdown("---")
-    # ---------------- Final answer ----------------
-    st.markdown('<div class="rq"><b>Answer:</b> Hospitals facing larger financial penalties '
-                'were more likely to improve their readmission performance. This relationship '
-                'remained statistically significant after controlling for other hospital '
-                'factors. However, this establishes an association, not causation.</div>',
-                unsafe_allow_html=True)
+    g_none = gs.loc[gs["Penalty Group"] == "None", "Pct_Improved"]
+    g_high = gs.loc[gs["Penalty Group"] == "High (>1%)", "Pct_Improved"]
+    if not g_none.empty and not g_high.empty:
+        insight(f"Hospitals with larger Period 1 penalties were more likely to improve: "
+                f"{g_high.iloc[0]:.0f}% of high-penalty hospitals improved, compared to "
+                f"{g_none.iloc[0]:.0f}% of hospitals with no penalty. Part of this is "
+                "regression to the mean, because the high-penalty group also started with "
+                "the worst ERR. This shows an association, not proof that penalties caused "
+                "the improvement.")
+    else:
+        insight("Hospitals with larger Period 1 penalties tended to improve more by Period 2. "
+                "This shows an association, not proof that penalties caused the improvement.")
  
 # ==========================================================================
 # TAB 3: RATING & SPENDING (Q1, Q2, Q3)
@@ -416,27 +418,22 @@ with tabs[2]:
     st.subheader("Q1. Do higher-rated hospitals have lower (better) ERR?")
     ra = a.dropna(subset=["Rating Label"])
     rs = H.group_summary(ra, "Rating Label")
-    col1, col2 = st.columns(2)
-    with col1:
-        long = rs.melt(id_vars="Rating Label", value_vars=["ERR_P1", "ERR_P2"],
-                       var_name="Period", value_name="Average ERR")
-        long["Period"] = long["Period"].map({"ERR_P1": "Period 1", "ERR_P2": "Period 2"})
-        fig = px.bar(long, x="Rating Label", y="Average ERR", color="Period", barmode="group",
-                     color_discrete_map=PERIOD_COLORS, text="Average ERR", labels=LABELS,
-                     category_orders={"Rating Label": H.RATING_ORDER},
-                     title="Average ERR by star rating")
-        fig.update_traces(texttemplate="%{text:.3f}", textposition="outside")
-        fig.update_yaxes(range=[0.94, 1.06])
-        fig.add_hline(y=1, line_dash="dot", line_color=MUTED)
-        show(fig)
-    with col2:
-        fig = px.bar(rs, x="Rating Label", y="Pct_Improved", text="Pct_Improved",
-                     color_discrete_sequence=[BLUE], labels=LABELS,
-                     category_orders={"Rating Label": H.RATING_ORDER},
-                     title="% of hospitals that improved, by star rating")
-        fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
-        fig.update_yaxes(range=[0, 100])
-        show(fig)
+    long = rs.melt(id_vars="Rating Label", value_vars=["ERR_P1", "ERR_P2"],
+                   var_name="Period", value_name="Average ERR")
+    long["Period"] = long["Period"].map({"ERR_P1": "Period 1", "ERR_P2": "Period 2"})
+    fig = px.bar(long, x="Rating Label", y="Average ERR", color="Period", barmode="group",
+                 color_discrete_map=PERIOD_COLORS, text="Average ERR", labels=LABELS,
+                 category_orders={"Rating Label": H.RATING_ORDER},
+                 title="Average ERR by star rating")
+    fig.update_traces(texttemplate="%{text:.3f}", textposition="outside")
+    fig.update_yaxes(range=[0.94, 1.06])
+    fig.add_hline(y=1, line_dash="dot", line_color=MUTED)
+    fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
+    show(fig, 400)
+    note("Lower ERR indicates better performance. Dotted line = ERR 1.00 (as expected).")
+    insight("Yes. ERR falls steadily from 1-star to 5-star hospitals in both periods. "
+            "However, star rating was not linked to how much hospitals improved "
+            "(r = −0.04, p = .07).")
  
     st.markdown("---")
     st.subheader("Q2. Do hospitals with higher Medicare spending per patient "
@@ -444,55 +441,37 @@ with tabs[2]:
     note("MSPB (Medicare Spending per Beneficiary) compares how much Medicare spends per "
          "patient at a hospital to the national average. 1.00 = average; above 1.00 = spends more.")
     sa = a.dropna(subset=["MSPB Score"])
-    col1, col2 = st.columns(2)
-    with col1:
-        fig = px.scatter(sa, x="MSPB Score", y="ERR P1 Avg", opacity=0.5,
-                         color_discrete_sequence=[BLUE], hover_name="Hospital Name",
-                         labels=LABELS, title="Spending (MSPB) vs Period 1 ERR")
-        m, b = np.polyfit(sa["MSPB Score"], sa["ERR P1 Avg"], 1)
-        xs = np.linspace(sa["MSPB Score"].min(), sa["MSPB Score"].max(), 50)
-        fig.add_trace(go.Scatter(x=xs, y=m * xs + b, mode="lines", name="Trend line",
-                                 line=dict(color=AMBER, width=3)))
-        fig.add_vline(x=1, line_dash="dot", line_color=MUTED,
-                      annotation_text="National average")
-        show(fig)
-    with col2:
-        ss = H.group_summary(sa, "Spending Group")
-        long = ss.melt(id_vars="Spending Group", value_vars=["ERR_P1", "ERR_P2"],
-                       var_name="Period", value_name="Average ERR")
-        long["Period"] = long["Period"].map({"ERR_P1": "Period 1", "ERR_P2": "Period 2"})
-        fig = px.bar(long, x="Spending Group", y="Average ERR", color="Period",
-                     barmode="group", text="Average ERR", color_discrete_map=PERIOD_COLORS,
-                     title="Average ERR by spending group")
-        fig.update_traces(texttemplate="%{text:.3f}", textposition="outside")
-        fig.update_yaxes(range=[0.94, 1.06])
-        show(fig)
-    insight("Higher spenders have slightly worse ERR. Spending has almost no link to improvement.")
+    ss = H.group_summary(sa, "Spending Group")
+    long = ss.melt(id_vars="Spending Group", value_vars=["ERR_P1", "ERR_P2"],
+                   var_name="Period", value_name="Average ERR")
+    long["Period"] = long["Period"].map({"ERR_P1": "Period 1", "ERR_P2": "Period 2"})
+    fig = px.bar(long, x="Spending Group", y="Average ERR", color="Period",
+                 barmode="group", text="Average ERR", color_discrete_map=PERIOD_COLORS,
+                 title="Average ERR by spending group")
+    fig.update_traces(texttemplate="%{text:.3f}", textposition="outside")
+    fig.update_yaxes(range=[0.94, 1.06])
+    fig.add_hline(y=1, line_dash="dot", line_color=MUTED)
+    fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
+    show(fig, 400)
+    insight("Yes, slightly. Higher-spending hospitals have slightly higher (worse) ERR "
+            "(r = 0.20, a weak link). Spending has almost no link to how much hospitals improved.")
  
     st.markdown("---")
     st.subheader("Q3. Did the penalty work differently for high- vs low-spending hospitals?")
     sg = H.group_summary(sa.dropna(subset=["Spending Group"]), ["Penalty Group", "Spending Group"])
-    col1, col2 = st.columns(2)
-    with col1:
-        fig = px.bar(sg, x="Penalty Group", y="Improvement", color="Spending Group",
-                     barmode="group", color_discrete_sequence=TWO_COLORS, labels=LABELS,
-                     category_orders={"Penalty Group": H.GROUP_ORDER},
-                     title="Avg ERR improvement by penalty group & spending")
-        fig.add_hline(y=0, line_color=MUTED)
-        fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
-        show(fig)
-    with col2:
-        fig = px.line(sg, x="Penalty Group", y="Pct_Improved", color="Spending Group",
-                      markers=True, color_discrete_sequence=TWO_COLORS, labels=LABELS,
-                      category_orders={"Penalty Group": H.GROUP_ORDER},
-                      title="% improved by penalty group & spending")
-        fig.update_yaxes(range=[0, 100])
-        fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
-        show(fig)
+    fig = px.line(sg, x="Penalty Group", y="Pct_Improved", color="Spending Group",
+                  markers=True, text="Pct_Improved", color_discrete_sequence=TWO_COLORS,
+                  labels=LABELS, category_orders={"Penalty Group": H.GROUP_ORDER},
+                  title="% of hospitals that improved, by penalty group & spending")
+    fig.update_traces(texttemplate="%{text:.0f}%", textposition="top center",
+                      line=dict(width=3), marker=dict(size=9))
+    fig.update_yaxes(range=[0, 100])
+    fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
+    show(fig, 400)
     p_int = H.interaction_p(sa, "MSPB Score")
-    insight("The penalty worked the same way for high- and low-spending hospitals: in both "
-            "groups, the bigger the penalty, the more hospitals improved. A statistical test "
-            f"found no meaningful difference between the two groups (p = {H.fmt_p(p_int)}).")
+    insight("No. The two lines move together: in both spending groups, the bigger the penalty, "
+            "the more hospitals improved. A statistical test found no meaningful difference "
+            f"between the two groups (p = {H.fmt_p(p_int)}).")
  
 # ==========================================================================
 # TAB 4: CONDITIONS PENALIZED & OWNERSHIP (Q4, Q5)
@@ -505,37 +484,18 @@ with tabs[3]:
     cp = H.group_summary(a.dropna(subset=["Conditions Penalized P1"]), "Conditions Penalized P1")
     cp["Conditions Penalized P1"] = cp["Conditions Penalized P1"].astype(int)
     cp["Label"] = cp["Conditions Penalized P1"].map(COND_LABELS)
-    col1, col2 = st.columns(2)
-    with col1:
-        fig = go.Figure()
-        fig.add_bar(x=cp["Label"], y=cp["Hospitals"], name="Number of hospitals",
-                    marker_color="#1F4A78", yaxis="y2",
-                    text=cp["Hospitals"], textposition="inside")
-        fig.add_scatter(x=cp["Label"], y=cp["Pct_Improved"],
-                        mode="lines+markers+text", name="% improved",
-                        text=[f"{v:.0f}%" for v in cp["Pct_Improved"]],
-                        textposition="top center", line=dict(color=GREEN, width=3))
-        fig.update_layout(title="% improved (line) and number of hospitals (bars)",
-                          xaxis=dict(title="Conditions penalized in Period 1"),
-                          yaxis=dict(title="% improved", range=[0, 105]),
-                          yaxis2=dict(title="Number of hospitals", overlaying="y",
-                                      side="right", showgrid=False),
-                          legend=dict(orientation="h", y=1.1, x=1, xanchor="right"))
-        show(fig, 420)
-    with col2:
-        cp["Direction"] = np.where(cp["Improvement"] > 0, "Improved", "Got worse")
-        fig = px.bar(cp, x="Label", y="Improvement", color="Direction", text="Improvement",
-                     color_discrete_map={"Improved": GREEN, "Got worse": RED}, labels=LABELS,
-                     category_orders={"Label": list(COND_LABELS.values())},
-                     title="Avg ERR improvement by number of conditions penalized")
-        fig.update_traces(texttemplate="%{text:+.3f}", textposition="outside")
-        fig.update_xaxes(title="Conditions penalized in Period 1")
-        fig.add_hline(y=0, line_color=MUTED)
-        show(fig, 420)
+    fig = px.bar(cp, x="Label", y="Pct_Improved", text="Pct_Improved",
+                 color_discrete_sequence=[BLUE], hover_data={"Hospitals": True},
+                 labels=LABELS, category_orders={"Label": list(COND_LABELS.values())},
+                 title="% of hospitals that improved, by number of conditions penalized")
+    fig.update_traces(texttemplate="%{text:.0f}%", textposition="outside")
+    fig.update_xaxes(title="Conditions penalized in Period 1")
+    fig.update_yaxes(range=[0, 105])
+    show(fig, 400)
     lo = cp.loc[cp["Conditions Penalized P1"] == 0, "Pct_Improved"]
     hi = cp.loc[cp["Conditions Penalized P1"] == 6, "Pct_Improved"]
     if not lo.empty and not hi.empty:
-        insight(f"The more conditions a hospital was penalized on, the more likely it was to "
+        insight(f"Yes. The more conditions a hospital was penalized on, the more likely it was to "
                 f"improve: {lo.iloc[0]:.0f}% improved when no conditions were penalized, "
                 f"compared to {hi.iloc[0]:.0f}% when all six were penalized.")
     caution("These hospitals also started with the highest ERR. Hospitals that start far "
@@ -547,36 +507,16 @@ with tabs[3]:
     st.subheader("Q5. Did government hospitals respond differently?")
     oa = a.dropna(subset=["Ownership"])
     og = H.group_summary(oa, ["Penalty Group", "Ownership"])
-    col1, col2, col3 = st.columns([2, 2, 1.4])
-    with col1:
-        fig = px.bar(og, x="Penalty Group", y="Pct_Improved", color="Ownership",
-                     barmode="group", text="Pct_Improved", color_discrete_sequence=TWO_COLORS,
-                     labels=LABELS, category_orders={"Penalty Group": H.GROUP_ORDER},
-                     title="% improved by penalty group & ownership")
-        fig.update_traces(texttemplate="%{text:.0f}%", textposition="outside")
-        fig.update_yaxes(range=[0, 100])
-        fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
-        show(fig)
-    with col2:
-        fig = px.line(og, x="Penalty Group", y="Improvement", color="Ownership",
-                      markers=True, color_discrete_sequence=TWO_COLORS, labels=LABELS,
-                      category_orders={"Penalty Group": H.GROUP_ORDER},
-                      title="Avg ERR improvement by penalty group & ownership")
-        fig.add_hline(y=0, line_color=MUTED)
-        fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
-        show(fig)
-    with col3:
-        po = oa["Ownership"].value_counts().reset_index()
-        po.columns = ["Ownership", "Hospitals"]
-        fig = px.pie(po, names="Ownership", values="Hospitals", hole=0.5,
-                     color="Ownership",
-                     color_discrete_map={"Non-Government": BLUE, "Government": AMBER},
-                     title="Hospital ownership")
-        fig.update_traces(textinfo="percent")
-        fig.update_layout(legend=dict(orientation="h", y=-0.1))
-        show(fig)
+    fig = px.bar(og, x="Penalty Group", y="Pct_Improved", color="Ownership",
+                 barmode="group", text="Pct_Improved", color_discrete_sequence=TWO_COLORS,
+                 labels=LABELS, category_orders={"Penalty Group": H.GROUP_ORDER},
+                 title="% of hospitals that improved, by penalty group & ownership")
+    fig.update_traces(texttemplate="%{text:.0f}%", textposition="outside")
+    fig.update_yaxes(range=[0, 100])
+    fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
+    show(fig, 400)
     p_own = H.interaction_p(oa, "Hospital Ownership")
-    insight("Government and non-government hospitals followed the same pattern: the bigger "
+    insight("No. Government and non-government hospitals followed the same pattern: the bigger "
             "the penalty, the more they improved. A statistical test found no meaningful "
             f"difference between them (p = {H.fmt_p(p_own)}).")
  
@@ -585,80 +525,29 @@ with tabs[3]:
 # ==========================================================================
 with tabs[4]:
     st.subheader("Q6. Did a penalty on a condition lead to improvement on that same condition?")
-    rows = []
-    for c_, name in H.CONDITIONS.items():
-        rows.append({"Condition": name,
-                     "Period 1": a[f"{c_} Penalty P1"].mean() * 100,
-                     "Period 2": a[f"{c_} Penalty P2"].mean() * 100})
-    cs = pd.DataFrame(rows)
-    long = cs.melt(id_vars="Condition", value_vars=["Period 1", "Period 2"],
-                   var_name="Period", value_name="% penalized")
-    fig = px.bar(long, x="Condition", y="% penalized", color="Period", barmode="group",
-                 text="% penalized", color_discrete_map=PERIOD_COLORS,
-                 title="% of hospitals penalized on each condition")
-    fig.update_traces(texttemplate="%{text:.0f}%", textposition="outside")
-    fig.update_yaxes(range=[0, 70], title="% of hospitals penalized")
-    fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
-    show(fig, 400)
- 
+    note("Each bar shows how much more a hospital improved on a condition when it was penalized "
+         "on that condition, compared with similar hospitals that started at the same ERR.")
     ce = H.condition_effects(a)
-    col1, col2 = st.columns([3, 2])
-    with col1:
-        if not ce.empty:
-            ces = ce.sort_values("Effect of Being Penalized").copy()
-            ces["CI"] = ces["Std. Error"] * 1.96
-            ces["Result"] = np.where(ces["p-value"] < 0.05, "Significant (p < .05)",
-                                     "Not significant")
-            fig = px.bar(ces, x="Effect of Being Penalized", y="Condition", orientation="h",
-                         color="Result", error_x="CI",
-                         color_discrete_map={"Significant (p < .05)": GREEN,
-                                             "Not significant": SLATE},
-                         title="Extra improvement if penalized on that condition (95% CI)")
-            fig.add_vline(x=0, line_color=TEXT)
-            fig.update_xaxes(title="Extra ERR improvement vs. similar non-penalized hospitals")
-            fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
-            show(fig, 400)
-    with col2:
-        if not ce.empty:
-            tbl = ce[["Condition", "Hospitals", "Effect of Being Penalized", "p-value",
-                      "Significant"]].copy()
-            tbl["p-value"] = tbl["p-value"].map(H.fmt_p)
-            st.dataframe(tbl.style.format({"Effect of Being Penalized": "{:+.4f}",
-                                           "Hospitals": "{:,}"}),
-                         hide_index=True, use_container_width=True)
-        insight("Penalties were linked to improvement for <b>heart failure</b> and "
-                "<b>pneumonia</b>. Heart attack was close. COPD and the two surgical "
-                "conditions showed no clear effect.")
- 
-    st.markdown("#### Look closer at one condition")
-    pick = st.selectbox("Condition", list(H.CONDITIONS.values()), index=3)
-    code = [k for k, v in H.CONDITIONS.items() if v == pick][0]
-    sub = a[[f"{code} Penalty P1", f"{code} Improvement", f"{code} ERR P1"]].dropna()
-    sub["Status"] = sub[f"{code} Penalty P1"].map({1: "Penalized in Period 1",
-                                                   0: "Not penalized in Period 1"})
-    col1, col2 = st.columns(2)
-    with col1:
-        bs = sub.groupby("Status").agg(
-            Improvement=(f"{code} Improvement", "mean"),
-            Improved=(f"{code} Improvement", lambda x: (x > 0).mean() * 100),
-            Hospitals=(f"{code} Improvement", "size")).reset_index()
-        fig = px.bar(bs, x="Status", y="Improved", text="Improved", color="Status",
-                     color_discrete_map=STATUS_COLORS,
-                     hover_data={"Hospitals": True, "Improvement": ":.4f"},
-                     title=f"{pick}: % that improved on this condition")
-        fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
-        fig.update_yaxes(range=[0, 100], title="% improved")
-        fig.update_layout(showlegend=False)
-        show(fig, 380)
-    with col2:
-        fig = px.histogram(sub, x=f"{code} Improvement", color="Status", barmode="overlay",
-                           nbins=50, opacity=0.7, color_discrete_map=STATUS_COLORS,
-                           title=f"{pick}: distribution of ERR improvement")
-        fig.add_vline(x=0, line_dash="dash", line_color=RED)
-        fig.update_xaxes(title="ERR improvement (Period 1 − Period 2)")
-        fig.update_yaxes(title="Number of hospitals")
+    if not ce.empty:
+        ces = ce.sort_values("Effect of Being Penalized").copy()
+        ces["CI"] = ces["Std. Error"] * 1.96
+        ces["Result"] = np.where(ces["p-value"] < 0.05, "Significant (p < .05)",
+                                 "Not significant")
+        ces["p label"] = "p = " + ces["p-value"].map(H.fmt_p)
+        fig = px.bar(ces, x="Effect of Being Penalized", y="Condition", orientation="h",
+                     color="Result", error_x="CI", text="p label",
+                     hover_data={"Hospitals": True, "p label": False},
+                     color_discrete_map={"Significant (p < .05)": GREEN,
+                                         "Not significant": SLATE},
+                     title="Extra improvement if penalized on that condition (95% CI)")
+        fig.update_traces(textposition="outside", cliponaxis=False)
+        fig.add_vline(x=0, line_color=TEXT)
+        fig.update_xaxes(title="Extra ERR improvement vs. similar non-penalized hospitals")
         fig.update_layout(legend=dict(orientation="h", y=1.08, x=1, xanchor="right"))
-        show(fig, 380)
+        show(fig, 420)
+    insight("Partly. Penalties were linked to improvement for <b>heart failure</b> and "
+            "<b>pneumonia</b>. Heart attack was close. COPD and the two surgical "
+            "conditions showed no clear effect.")
  
 # ==========================================================================
 # TAB 6: KEY FINDINGS
